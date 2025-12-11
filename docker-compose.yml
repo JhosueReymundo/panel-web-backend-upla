@@ -1,0 +1,168 @@
+#version: '3.8'
+
+# ⭐ NUEVO: Variables por defecto
+x-defaults: &default-app-env
+  NODE_ENV: ${NODE_ENV:-production}
+  PORT: 3000
+  TZ: ${TZ:-America/Lima}
+  DB_HOST: mysql
+  DB_PORT: 3306
+  DB_USERNAME: ${DB_USERNAME:-jhosue2}
+  DB_PASSWORD: ${DB_PASSWORD:-jhosue123}
+  DB_NAME: ${DB_NAME:-webuplav2}
+  JWT_ACCESS_TOKEN_SECRET: ${JWT_ACCESS_TOKEN_SECRET:-super-secret-access-key-production}
+  JWT_REFRESH_TOKEN_SECRET: ${JWT_REFRESH_TOKEN_SECRET:-super-secret-refresh-key-production}
+  JWT_ACCESS_TOKEN_EXPIRATION: ${JWT_ACCESS_TOKEN_EXPIRATION:-900}
+  JWT_REFRESH_TOKEN_EXPIRATION: ${JWT_REFRESH_TOKEN_EXPIRATION:-604800}
+  CORS_ORIGIN: ${CORS_ORIGIN:-*}
+  API_PREFIX: ${API_PREFIX:-api}
+
+services:
+  # ==========================================
+  # Base de datos MySQL
+  # ==========================================
+  mysql:
+    image: mysql:8.0
+    container_name: panel_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-rootpassword}
+      MYSQL_DATABASE: ${DB_NAME:-webuplav2}
+      MYSQL_USER: ${DB_USERNAME:-jhosue2}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-jhosue123}
+      MYSQL_RANDOM_ROOT_PASSWORD: "no"  # Deshabilitar si usas root password fijo
+      TZ: ${TZ:-America/Lima}
+    ports:
+      #- "${DB_EXTERNAL_PORT:-}${DB_EXTERNAL_PORT:+:3306}"  # ⭐ Cambiado nombre
+      - "${DB_EXTERNAL_PORT:-3307}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./docker/mysql/conf:/etc/mysql/conf.d:ro  # ⭐ Configs personalizadas
+      - ./docker/mysql/init:/docker-entrypoint-initdb.d:ro
+      - ./backups:/backups  # ⭐ Para backups
+    networks:
+      - panel_network
+    command: 
+      - --default-authentication-plugin=mysql_native_password
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --max_connections=200
+      - --innodb_buffer_pool_size=256M
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_ROOT_PASSWORD:-rootpassword}"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # ==========================================
+  # Backend NestJS
+  # ==========================================
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: production
+      args:
+        - NODE_ENV=${NODE_ENV:-production}  # ⭐ Pasar como build arg
+    container_name: panel_backend
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    #env_file:
+     # - ${ENV_FILE:-.env.production}
+    environment:
+      <<: *default-app-env  # ⭐ Usa defaults
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    volumes:
+      - uploads_data:/app/uploads
+      - logs_data:/app/logs  # ⭐ Logs persistentes
+      # Para desarrollo, añadir:
+      # - ./src:/app/src:ro  # Solo lectura en prod
+    networks:
+      - panel_network
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3000/api/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    # ⭐ NUEVO: Resource limits
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+        reservations:
+          memory: 512M
+
+  # ==========================================
+  # phpMyAdmin (Opcional - solo desarrollo)
+  # ==========================================
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: panel_phpmyadmin
+    restart: unless-stopped
+    depends_on:
+      - mysql
+    environment:
+      PMA_HOST: mysql
+      PMA_PORT: 3306
+      PMA_USER: root
+      PMA_PASSWORD: ${DB_ROOT_PASSWORD:-rootpassword}
+      UPLOAD_LIMIT: 50M
+      PMA_ARBITRARY: 0  # Seguridad
+    ports:
+      - "${PHPMYADMIN_PORT:-8080}:80"
+    networks:
+      - panel_network
+    profiles: ["development"]
+
+  # ==========================================
+  # ⭐ NUEVO: Nginx para producción (opcional pero recomendado)
+  # ==========================================
+  nginx:
+    image: nginx:alpine
+    container_name: panel_nginx
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
+      - "443:443"  # Para SSL
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/sites:/etc/nginx/conf.d:ro
+      - ./ssl:/etc/nginx/ssl:ro  # Para certificados
+      - ./logs/nginx:/var/log/nginx
+    networks:
+      - panel_network
+    profiles: ["production"]
+    healthcheck:
+      test: ["CMD", "nginx", "-t"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+# ==========================================
+# Volumes
+# ==========================================
+volumes:
+  mysql_data:
+    name: panel_mysql_data
+  uploads_data:
+    name: panel_uploads_data
+  logs_data:  # ⭐ NUEVO
+    name: panel_logs_data
+
+# ==========================================
+# Networks
+# ==========================================
+networks:
+  panel_network:
+    name: panel_network
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16

@@ -1,0 +1,119 @@
+# ==========================================
+# NODE / NESTJS
+# ==========================================
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+.lock-wscript
+
+# Typescript
+*.tsbuildinfo
+dist/
+build/
+coverage/
+
+# Runtime data
+pids
+*.pid
+*.seed
+*.pid.lock
+
+# Dependency directories
+jspm_packages/
+
+# Optional npm cache directory
+.npm
+
+# Optional REPL history
+.node_repl_history
+
+# ==========================================
+# ENVIRONMENT FILES (CRÍTICO - NO SUBIR!)
+# ==========================================
+.env
+.env.*
+!.env.example
+
+# Archivos de entorno local
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# ==========================================
+# DOCKER
+# ==========================================
+docker-data/
+docker-volumes/
+*.tar.gz
+
+# ==========================================
+# UPLOADS & LOGS (IMPORTANTE: uploads/ vacío)
+# ==========================================
+logs/
+*.log
+log/
+.DS_Store
+
+# ==========================================
+# IDE & EDITOR
+# ==========================================
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Visual Studio Code
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.history/
+
+# ==========================================
+# SISTEMA OPERATIVO
+# ==========================================
+Thumbs.db
+ehthumbs.db
+[Dd]esktop.ini
+
+# ==========================================
+# BACKUPS & TEMP
+# ==========================================
+backups/
+tmp/
+temp/
+
+# ==========================================
+# DATABASE (No subir backups ni datos)
+# ==========================================
+*.sql
+*.dump
+
+# ==========================================
+# SSL / CERTIFICADOS
+# ==========================================
+*.pem
+*.key
+*.crt
+ssl/
+certificates/
+
+# ==========================================
+# MISCELÁNEO
+# ==========================================
+.eslintcache
+.nyc_output
+.tern-port
+
+# ==========================================
+# NESTJS SPECIFIC
+# ==========================================
+# Archivos de configuración específicos
+ormconfig.json
+ormconfig.js
+docker-compose.override.yml
